@@ -8,8 +8,14 @@ import schema from "./schema"
 const modules = import.meta.glob("./**/*.ts")
 
 async function makeAdmin(t: ReturnType<typeof convexTest>) {
-  process.env.ADMIN_EMAILS = "admin@example.com"
-  const userId = await t.run(async (ctx) => ctx.db.insert("users", { email: "admin@example.com" }))
+  const userId = await t.run(async (ctx) => {
+    await ctx.db.insert("adminAccess", {
+      email: "admin@example.com",
+      role: "admin",
+      addedBy: "info@socialsatisfaction.agency",
+    })
+    return ctx.db.insert("users", { email: "admin@example.com" })
+  })
   return t.withIdentity({ subject: `${userId}|s1` })
 }
 
@@ -109,7 +115,6 @@ test("recordEvent ignores excessive events from one visitor", async () => {
 
 test("getOverview rejects non-admin", async () => {
   const t = convexTest(schema, modules)
-  process.env.ADMIN_EMAILS = "admin@example.com"
   const r = buildRange("today", Date.now())
   await expect(
     t.query(api.analytics.getOverview, {

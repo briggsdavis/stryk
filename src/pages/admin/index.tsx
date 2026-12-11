@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
+import { AccessPanel } from "../../components/admin/access-panel"
 import {
   ChartCard,
   Donut,
@@ -53,6 +54,7 @@ type StaticAdminSection =
   | "pageContact"
   | "pageGlobal"
   | "inquiries"
+  | "access"
 type CollectionSection = `collection:${string}`
 type AdminSection = StaticAdminSection | CollectionSection
 type AnnouncementScope = "home" | "all"
@@ -172,6 +174,10 @@ export function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  useEffect(() => {
+    if (isAuthenticated && viewer === null) void signOut()
+  }, [isAuthenticated, viewer, signOut])
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
@@ -196,24 +202,12 @@ export function AdminPage() {
           <p className="text-18 text-dark/65">Checking session...</p>
         </CenteredShell>
       ) : isAuthenticated ? (
-        viewer === undefined ? (
+        !viewer ? (
           <CenteredShell>
             <p className="text-18 text-dark/65">Verifying admin permissions...</p>
           </CenteredShell>
-        ) : viewer === null ? (
-          <CenteredShell>
-            <div className="rounded-lg border border-dark/15 bg-light/45 p-6">
-              <p className="mb-2 text-sm tracking-[0.2em] text-dark/55 uppercase">Unauthorized</p>
-              <p className="text-sm text-dark/65">
-                This account is not allowed to access the admin area.
-              </p>
-              <button type="button" onClick={() => void signOut()} className="admin-secondary mt-8">
-                Sign out
-              </button>
-            </div>
-          </CenteredShell>
         ) : (
-          <Dashboard onSignOut={() => void signOut()} />
+          <Dashboard canManageAccess={viewer.role !== "admin"} onSignOut={() => void signOut()} />
         )
       ) : (
         <CenteredShell>
@@ -239,7 +233,13 @@ export function AdminPage() {
   )
 }
 
-function Dashboard({ onSignOut }: { onSignOut: () => void }) {
+function Dashboard({
+  canManageAccess,
+  onSignOut,
+}: {
+  canManageAccess: boolean
+  onSignOut: () => void
+}) {
   const [section, setSection] = useState<AdminSection>("dashboard")
   const [pageDirty, setPageDirty] = useState(false)
   const [showLeaveDialog, setShowLeaveDialog] = useState(false)
@@ -264,13 +264,17 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
     [collections],
   )
   const navEntries = useMemo<NavEntry[]>(
-    () =>
-      NAV.map((entry) =>
+    () => [
+      ...NAV.map((entry) =>
         entry.kind === "group" && entry.label === COLLECTIONS_NAV_LABEL
           ? { ...entry, items: collectionItems }
           : entry,
       ),
-    [collectionItems],
+      ...(canManageAccess
+        ? [{ kind: "item" as const, item: { key: "access" as const, label: "Access" } }]
+        : []),
+    ],
+    [canManageAccess, collectionItems],
   )
   const selectedCollection =
     isCollectionSection(section) && collections?.page
@@ -469,6 +473,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               />
             )}
             {section === "inquiries" && <InquiriesPanel />}
+            {section === "access" && <AccessPanel />}
           </ErrorBoundary>
         </div>
       </section>

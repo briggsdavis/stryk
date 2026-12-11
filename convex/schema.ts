@@ -4,6 +4,13 @@ import { v } from "convex/values"
 
 export default defineSchema({
   ...authTables,
+  adminAccess: defineTable({
+    email: v.string(),
+    role: v.union(v.literal("super"), v.literal("admin")),
+    addedBy: v.string(),
+  })
+    .index("by_email", ["email"])
+    .index("by_addedBy", ["addedBy"]),
   announcementBars: defineTable({
     title: v.string(),
     text: v.string(),
