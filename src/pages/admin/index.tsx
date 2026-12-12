@@ -169,13 +169,16 @@ type PopupForm = typeof blankPopup
 export function AdminPage() {
   const { isAuthenticated, isLoading } = useConvexAuth()
   const { signIn, signOut } = useAuthActions()
-  const viewer = useQuery(api.admin.viewer)
+  const viewer = useQuery(api.admin.viewer, isAuthenticated ? {} : "skip")
   const [mode, setMode] = useState<AuthMode>("signIn")
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
-    if (isAuthenticated && viewer === null) void signOut()
+    if (isAuthenticated && viewer === null) {
+      setError("This account doesn't have admin access.")
+      void signOut()
+    }
   }, [isAuthenticated, viewer, signOut])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
