@@ -1,7 +1,8 @@
 import { v } from "convex/values"
+import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import type { QueryCtx } from "./_generated/server"
-import { mutation, query } from "./_generated/server"
+import { env, internalAction, mutation, query } from "./_generated/server"
 import { requireAdmin } from "./admin"
 
 const imageValidator = v.union(
@@ -143,6 +144,16 @@ const DEFAULT_GLOBAL = {
   phone: "+1 212 555 0100",
 }
 
+export const rebuildSite = internalAction({
+  args: {},
+  handler: async (): Promise<null> => {
+    if (!env.DEPLOY_HOOK_URL) return null
+    const response = await fetch(env.DEPLOY_HOOK_URL, { method: "POST" })
+    if (!response.ok) throw new Error(`Site rebuild request failed: ${response.status}`)
+    return null
+  },
+})
+
 async function resolveImage(ctx: QueryCtx, image: PageImage) {
   if ("url" in image) return { source: image, url: image.url }
   const url = await ctx.storage.getUrl(image.storageId)
@@ -245,6 +256,7 @@ export const saveAbout = mutation({
     const doc = { ...args, key: "about" as const, updatedAt: Date.now() }
     if (existing) await ctx.db.replace(existing._id, doc)
     else await ctx.db.insert("aboutPageSettings", doc)
+    await ctx.scheduler.runAfter(0, internal.pages.rebuildSite, {})
     return null
   },
 })
@@ -290,6 +302,7 @@ export const saveContact = mutation({
     const doc = { ...args, key: "contact" as const, updatedAt: Date.now() }
     if (existing) await ctx.db.replace(existing._id, doc)
     else await ctx.db.insert("contactPageSettings", doc)
+    await ctx.scheduler.runAfter(0, internal.pages.rebuildSite, {})
     return null
   },
 })
@@ -328,6 +341,7 @@ export const saveGlobal = mutation({
     const doc = { ...args, key: "global" as const, updatedAt: Date.now() }
     if (existing) await ctx.db.replace(existing._id, doc)
     else await ctx.db.insert("globalPageSettings", doc)
+    await ctx.scheduler.runAfter(0, internal.pages.rebuildSite, {})
     return null
   },
 })

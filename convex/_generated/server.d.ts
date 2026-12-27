@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly ADMIN_EMAILS: string | undefined;
+  readonly DEPLOY_HOOK_URL: string | undefined;
   readonly SHOPIFY_API_VERSION: string | undefined;
   readonly SHOPIFY_CLIENT_ID: string | undefined;
   readonly SHOPIFY_CLIENT_SECRET: string | undefined;

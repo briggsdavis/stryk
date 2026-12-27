@@ -7,9 +7,11 @@ import { Footer } from "../../components/ui/footer"
 import { HoverLabel } from "../../components/ui/hover-label"
 import { Navbar } from "../../components/ui/navbar"
 import { useLenis } from "../../hooks/use-lenis"
+import { usePageMeta } from "../../hooks/use-page-meta"
 import { useArtworkFocus } from "../../lib/artwork-focus"
 import { catalogProductToProduct } from "../../lib/catalog"
 import { gsap, ScrollTrigger } from "../../lib/gsap"
+import { collectionMeta, hasFourImages, NOT_FOUND_META } from "../../lib/seo"
 import { useTransitionNavigate } from "../../lib/transition"
 
 function Spec({ label, value }: { label: string; value: string }) {
@@ -19,10 +21,6 @@ function Spec({ label, value }: { label: string; value: string }) {
       <span className="text-sm font-medium text-dark">{value}</span>
     </div>
   )
-}
-
-function hasFourImages(images: string[]): images is [string, string, string, string] {
-  return images.length === 4 && images.every(Boolean)
 }
 
 const CLOSING_ARTWORK_COUNT = 12
@@ -193,6 +191,19 @@ export function CollectionPage() {
       })),
     }
   }, [collectionResult])
+  usePageMeta(
+    collection
+      ? collectionMeta({
+          slug: collection.slug,
+          name: collection.name,
+          description: collection.description,
+          productNames: collection.products.map((product) => product.name),
+          isReady: hasFourImages(collection.pageImages),
+        })
+      : collection === null
+        ? NOT_FOUND_META
+        : undefined,
+  )
   const { focusedProduct, openProduct } = useArtworkFocus()
 
   // Pause smooth-scroll while a product is focused so wheel input drives the

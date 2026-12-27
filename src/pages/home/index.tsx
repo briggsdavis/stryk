@@ -8,12 +8,14 @@ import { Navbar } from "../../components/ui/navbar"
 import { ZoomControls } from "../../components/ui/zoom-controls"
 import { useHomeCatalog } from "../../hooks/use-home-catalog"
 import { useIsMobile } from "../../hooks/use-is-mobile"
+import { usePageMeta } from "../../hooks/use-page-meta"
 import { useXpCanvas } from "../../hooks/use-xp-canvas"
 import { useArtworkFocus } from "../../lib/artwork-focus"
 import type { ActiveFilters, FilterKey } from "../../lib/filters"
 import { activeFilterCount, EMPTY_FILTERS, productMatches } from "../../lib/filters"
 import { gsap } from "../../lib/gsap"
 import { emitPopupAction } from "../../lib/marketing"
+import { HOME_META } from "../../lib/seo"
 import { useTransitionNavigate } from "../../lib/transition"
 import type { Product, ViewMode } from "../../lib/types"
 
@@ -22,6 +24,7 @@ const PROXIMITY_RADIUS = 220
 type WithVTA = Document & { startViewTransition: (cb: () => void) => { finished: Promise<void> } }
 
 export function HomePage() {
+  usePageMeta(HOME_META)
   const isMobile = useIsMobile()
   const [viewMode, setViewMode] = useState<ViewMode>("xp")
   const [filters, setFilters] = useState<ActiveFilters>(EMPTY_FILTERS)
@@ -216,6 +219,8 @@ export function HomePage() {
         onToggleFilter={toggleFilter}
         onClearFilters={clearFilters}
       />
+
+      {viewMode === "xp" && <h1 className="sr-only">Matchbox art from around the world</h1>}
 
       {/* XP Canvas */}
       <div

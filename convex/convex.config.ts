@@ -7,6 +7,7 @@ import { v } from "convex/values"
 const app = defineApp({
   env: {
     ADMIN_EMAILS: v.optional(v.string()),
+    DEPLOY_HOOK_URL: v.optional(v.string()),
     SHOPIFY_STORE_DOMAIN: v.optional(v.string()),
     SHOPIFY_CLIENT_ID: v.optional(v.string()),
     SHOPIFY_CLIENT_SECRET: v.optional(v.string()),

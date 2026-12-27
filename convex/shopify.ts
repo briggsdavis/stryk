@@ -503,6 +503,7 @@ async function finalizeCatalogSync(ctx: ActionCtx, syncStartedAt: number) {
     )
   }
 
+  await ctx.scheduler.runAfter(0, internal.pages.rebuildSite, {})
   return totals
 }
 

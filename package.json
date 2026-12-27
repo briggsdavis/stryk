@@ -6,7 +6,7 @@
     "dev": "bun --parallel dev:vite dev:convex",
     "dev:vite": "vite",
     "dev:convex": "convex dev",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --ssr src/prerender/index.tsx --outDir node_modules/.prerender --emptyOutDir && node node_modules/.prerender/index.js",
     "preview": "vite preview"
   },
   "dependencies": {

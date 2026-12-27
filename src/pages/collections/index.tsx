@@ -5,7 +5,9 @@ import { api } from "../../../convex/_generated/api"
 import { Footer } from "../../components/ui/footer"
 import { Navbar } from "../../components/ui/navbar"
 import { useLenis } from "../../hooks/use-lenis"
+import { usePageMeta } from "../../hooks/use-page-meta"
 import { gsap, ScrollTrigger } from "../../lib/gsap"
+import { COLLECTIONS_META } from "../../lib/seo"
 import { useTransitionNavigate } from "../../lib/transition"
 
 type PreviewProduct = { _id: string; title: string; image: string }
@@ -67,6 +69,7 @@ function CollectionCard({
 }
 
 export function CollectionsPage() {
+  usePageMeta(COLLECTIONS_META)
   useLenis()
   const transitionNavigate = useTransitionNavigate()
   const gridRef = useRef<HTMLDivElement>(null)

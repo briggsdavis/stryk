@@ -11,6 +11,7 @@ import { CollectionPage } from "./pages/collection/index"
 import { CollectionsPage } from "./pages/collections/index"
 import { ContactPage } from "./pages/contact/index"
 import { HomePage } from "./pages/home/index"
+import { NotFoundPage } from "./pages/not-found/index"
 
 // The admin dashboard (charts, analytics ranges, and its own heavy deps) is
 // behind auth and never needed by public visitors, so keep it out of the main
@@ -42,6 +43,7 @@ export default function App() {
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/collection/:slug" element={<CollectionPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </ArtworkFocusProvider>
       </TransitionProvider>

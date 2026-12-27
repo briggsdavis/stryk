@@ -1,6 +1,7 @@
 /* eslint-disable no-await-in-loop */
 import { paginationOptsValidator } from "convex/server"
 import { v } from "convex/values"
+import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, mutation, query } from "./_generated/server"
 import type { MutationCtx, QueryCtx } from "./_generated/server"
@@ -392,6 +393,7 @@ export const saveCollectionPageSettings = mutation({
       specs,
       updatedAt: Date.now(),
     }
+    await ctx.scheduler.runAfter(0, internal.pages.rebuildSite, {})
 
     if (existing) {
       const keptIds = new Set(args.heroImages)

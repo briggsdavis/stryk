@@ -7,8 +7,10 @@ import { Footer } from "../../components/ui/footer"
 import { Navbar } from "../../components/ui/navbar"
 import { useMediaQuery } from "../../hooks/use-is-mobile"
 import { useLenis } from "../../hooks/use-lenis"
+import { usePageMeta } from "../../hooks/use-page-meta"
 import { useSplitReveal } from "../../hooks/use-scroll-reveal"
 import { gsap, ScrollTrigger } from "../../lib/gsap"
+import { ABOUT_META } from "../../lib/seo"
 
 // Square image that reveals with an upward wipe as it scrolls into view.
 function RevealImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
@@ -27,6 +29,7 @@ function RevealImage({ src, alt, className }: { src: string; alt: string; classN
 const NUM_PANELS = 4
 
 export function AboutPage() {
+  usePageMeta(ABOUT_META)
   useLenis()
   const content = useQuery(api.pages.getAbout)
 

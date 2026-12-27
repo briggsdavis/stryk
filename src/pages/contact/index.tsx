@@ -8,6 +8,8 @@ import { Footer } from "../../components/ui/footer"
 import { HoverLabel } from "../../components/ui/hover-label"
 import { Navbar } from "../../components/ui/navbar"
 import { useLenis } from "../../hooks/use-lenis"
+import { usePageMeta } from "../../hooks/use-page-meta"
+import { CONTACT_META } from "../../lib/seo"
 
 type InquiryKey = "general" | "custom" | "order"
 
@@ -19,6 +21,7 @@ interface FieldState {
 const emptyField = (): FieldState => ({ value: "", status: "idle" })
 
 export function ContactPage() {
+  usePageMeta(CONTACT_META)
   useLenis()
   const content = useQuery(api.pages.getContact)
   const globalContent = useQuery(api.pages.getGlobal)
