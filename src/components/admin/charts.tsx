@@ -301,7 +301,6 @@ export function Donut({
   const r = 60
   const C = 2 * Math.PI * r
   const gap = 2
-  let offset = 0
 
   return (
     <div className="flex flex-col items-center gap-5">
@@ -311,8 +310,8 @@ export function Donut({
           const frac = seg.count / total
           const len = Math.max(0, frac * C - gap)
           const dash = `${len} ${C - len}`
-          const dashOffset = -offset
-          offset += frac * C
+          const countBefore = segments.slice(0, i).reduce((sum, s) => sum + s.count, 0)
+          const dashOffset = -(countBefore / total) * C
           return (
             <circle
               key={seg.label}

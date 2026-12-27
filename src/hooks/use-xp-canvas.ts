@@ -65,7 +65,7 @@ export function useXpCanvas(active: boolean, navigationLockedRef?: RefObject<boo
     [getBounds],
   )
 
-  const tick = useCallback(() => {
+  const tick = useCallback(function step() {
     const dx = targetRef.current.x - positionRef.current.x
     const dy = targetRef.current.y - positionRef.current.y
 
@@ -78,7 +78,7 @@ export function useXpCanvas(active: boolean, navigationLockedRef?: RefObject<boo
     positionRef.current = next
     xSet.current?.(next.x)
     ySet.current?.(next.y)
-    rafRef.current = requestAnimationFrame(tick)
+    rafRef.current = requestAnimationFrame(step)
   }, [])
 
   const initDraggable = useCallback(() => {

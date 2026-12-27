@@ -9,6 +9,8 @@ const NAV_LINKS = [
   { label: "Contact", to: "/contact" },
 ]
 
+const CURRENT_YEAR = new Date().getFullYear()
+
 export function Footer() {
   const navigate = useTransitionNavigate()
   const globalContent = useQuery(api.pages.getGlobal)
@@ -54,7 +56,7 @@ export function Footer() {
             height={32}
             className="h-8 w-auto opacity-80"
           />
-          <span className="text-xs text-dark/30">© {new Date().getFullYear()} Stryk Studios</span>
+          <span className="text-xs text-dark/30">© {CURRENT_YEAR} Stryk Studios</span>
           <a
             href="https://socialsatisfaction.com"
             target="_blank"

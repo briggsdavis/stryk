@@ -1,33 +1,23 @@
-import { Password } from "@convex-dev/auth/providers/Password"
-import { convexAuth } from "@convex-dev/auth/server"
-import { ConvexError } from "convex/values"
-import type { QueryCtx } from "./_generated/server"
-import { normalizeEmail, roleForEmail } from "./access"
+import type { ComponentApi } from "@convex-dev/auth/components/username/_generated/component.js"
+import { setupUsernamePassword } from "@convex-dev/auth/methods/username-password/server"
+import { setupConvexAuth } from "@convex-dev/auth/server"
+import { components, internal } from "./_generated/api"
 
-const NOT_ALLOWED = "This email is not allowed to access admin."
+const auth = setupConvexAuth({ component: components.auth })
 
-const AdminPassword = Password({
-  profile(params) {
-    const email = normalizeEmail(String(params.email ?? ""))
-    if (!email) throw new ConvexError(NOT_ALLOWED)
-    return { email }
-  },
-})
+const setAllowedUsername: ComponentApi["public"]["setUsername"] = internal.users.setAllowedUsername
 
-export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  providers: [AdminPassword],
-  callbacks: {
-    async afterUserCreatedOrUpdated(ctx, { profile }) {
-      if (!(await roleForEmail(ctx as unknown as QueryCtx, profile.email))) {
-        throw new ConvexError(NOT_ALLOWED)
-      }
+export const { signOut, refreshSession, isAuthenticated } = auth
+
+export const { signUpWithUsernamePassword, signInWithUsernamePassword, changePassword } =
+  setupUsernamePassword(auth, {
+    component: components.authPassword,
+    usernameComponent: {
+      public: {
+        deleteUsername: components.authUsername.public.deleteUsername,
+        getUserIdByUsername: components.authUsername.public.getUserIdByUsername,
+        getUsername: components.authUsername.public.getUsername,
+        setUsername: setAllowedUsername,
+      },
     },
-    async beforeSessionCreation(ctx, { userId }) {
-      const queryCtx = ctx as unknown as QueryCtx
-      const user = await queryCtx.db.get(userId)
-      if (!(await roleForEmail(queryCtx, user?.email))) {
-        throw new ConvexError(NOT_ALLOWED)
-      }
-    },
-  },
-})
+  }).attachUserCallbacks({ createUser: internal.users.createUser })

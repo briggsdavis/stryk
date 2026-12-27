@@ -1,8 +1,9 @@
 /* eslint-disable no-await-in-loop */
 import { v } from "convex/values"
-import { api, internal } from "./_generated/api"
+import { internal } from "./_generated/api"
 import { action, env, query } from "./_generated/server"
 import type { ActionCtx } from "./_generated/server"
+import { requireAdmin } from "./admin"
 
 type ShopifyImage = {
   url: string
@@ -527,8 +528,7 @@ export const syncCatalogPageForAdmin = action({
     syncStartedAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const viewer: { email: string } | null = await ctx.runQuery(api.admin.viewer, {})
-    if (!viewer) throw new Error("Unauthorized")
+    await requireAdmin(ctx)
 
     return await syncCatalogPageFromShopify(ctx, args)
   },
@@ -539,8 +539,7 @@ export const finalizeCatalogSyncForAdmin = action({
     syncStartedAt: v.number(),
   },
   handler: async (ctx, args) => {
-    const viewer: { email: string } | null = await ctx.runQuery(api.admin.viewer, {})
-    if (!viewer) throw new Error("Unauthorized")
+    await requireAdmin(ctx)
 
     return await finalizeCatalogSync(ctx, args.syncStartedAt)
   },

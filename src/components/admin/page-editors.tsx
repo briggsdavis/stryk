@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Dispatch, SetStateAction } from "react"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
@@ -52,6 +52,8 @@ type EditorProps = {
   onDirtyChange: (dirty: boolean) => void
   saveRef: PageEditorSaveRef
 }
+
+const CURRENT_YEAR = new Date().getFullYear()
 
 function usePageImageUpload() {
   const generateUploadUrl = useMutation(api.pages.generateImageUploadUrl)
@@ -193,7 +195,9 @@ export function AboutPageEditor({ onDirtyChange, saveRef }: EditorProps) {
     }
   }
 
-  saveRef.current = save
+  useLayoutEffect(() => {
+    saveRef.current = save
+  })
 
   if (!form) return <EditorLoading title="About" />
 
@@ -513,7 +517,9 @@ export function ContactPageEditor({ onDirtyChange, saveRef }: EditorProps) {
     }
   }
 
-  saveRef.current = save
+  useLayoutEffect(() => {
+    saveRef.current = save
+  })
 
   if (!form || globalSettings === undefined) return <EditorLoading title="Contact" />
 
@@ -608,7 +614,9 @@ export function GlobalPageEditor({ onDirtyChange, saveRef }: EditorProps) {
     }
   }
 
-  saveRef.current = save
+  useLayoutEffect(() => {
+    saveRef.current = save
+  })
 
   if (!form) return <EditorLoading title="Global / Footer" />
 
@@ -1077,9 +1085,7 @@ function GlobalPreview({ form }: { form: GlobalForm }) {
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <img src="/stryk-logo-128.png" alt="" className="mb-1 h-8 w-auto opacity-80" />
-          <span className="text-[9px] text-dark/35">
-            © {new Date().getFullYear()} Stryk Studios
-          </span>
+          <span className="text-[9px] text-dark/35">© {CURRENT_YEAR} Stryk Studios</span>
           <span className="text-[9px] text-dark/25">Made by Social Satisfaction</span>
         </div>
       </div>

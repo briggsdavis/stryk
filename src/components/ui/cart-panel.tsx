@@ -20,7 +20,8 @@ function formatMoney(amount: string | undefined, currencyCode: string | undefine
 // animates out first, then unmounts after the transition.
 export function CartPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [visible, setVisible] = useState(false)
-  const [entered, setEntered] = useState(false)
+  const [hasEntered, setHasEntered] = useState(false)
+  const entered = open && hasEntered
   const { openByHandle } = useArtworkFocus()
   const {
     cart,
@@ -38,15 +39,20 @@ export function CartPanel({ open, onClose }: { open: boolean; onClose: () => voi
     line.merchandise ? [{ ...line, merchandise: line.merchandise }] : [],
   )
 
+  if (open && !visible) setVisible(true)
+
   useEffect(() => {
     if (open) {
-      setVisible(true)
-      requestAnimationFrame(() => requestAnimationFrame(() => setEntered(true)))
-    } else {
-      setEntered(false)
-      const t = window.setTimeout(() => setVisible(false), 450)
-      return () => window.clearTimeout(t)
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setHasEntered(true))
+      })
+      return () => cancelAnimationFrame(frame)
     }
+    const t = window.setTimeout(() => {
+      setVisible(false)
+      setHasEntered(false)
+    }, 450)
+    return () => window.clearTimeout(t)
   }, [open])
 
   useEffect(() => {

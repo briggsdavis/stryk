@@ -1,16 +1,16 @@
-import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react"
+import { useAuthActions } from "@convex-dev/auth/react"
 import { ArrowLeft } from "@phosphor-icons/react/ArrowLeft"
 import { ArrowsClockwise } from "@phosphor-icons/react/ArrowsClockwise"
 import { CaretDown } from "@phosphor-icons/react/CaretDown"
 import { SignOut } from "@phosphor-icons/react/SignOut"
 import { Storefront } from "@phosphor-icons/react/Storefront"
 import { clsx } from "clsx"
-import { useAction, useMutation, useQuery } from "convex/react"
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
 import { api } from "../../../convex/_generated/api"
 import type { Id } from "../../../convex/_generated/dataModel"
-import { AccessPanel } from "../../components/admin/access-panel"
+import { AccountPanel, AuthForm, AwaitingAccess } from "../../components/admin/account"
 import {
   ChartCard,
   Donut,
@@ -44,7 +44,6 @@ import {
   type PopupTriggerType,
 } from "../../lib/marketing"
 
-type AuthMode = "signIn" | "signUp"
 type StaticAdminSection =
   | "dashboard"
   | "analytics"
@@ -54,7 +53,7 @@ type StaticAdminSection =
   | "pageContact"
   | "pageGlobal"
   | "inquiries"
-  | "access"
+  | "account"
 type CollectionSection = `collection:${string}`
 type AdminSection = StaticAdminSection | CollectionSection
 type AnnouncementScope = "home" | "all"
@@ -109,6 +108,7 @@ const NAV: NavEntry[] = [
     ],
   },
   { kind: "item", item: { key: "inquiries", label: "Inquiries" } },
+  { kind: "item", item: { key: "account", label: "Account" } },
 ]
 
 function collectionSection(handle: string): CollectionSection {
@@ -167,82 +167,33 @@ type AnnouncementForm = typeof blankAnnouncement
 type PopupForm = typeof blankPopup
 
 export function AdminPage() {
-  const { isAuthenticated, isLoading } = useConvexAuth()
-  const { signIn, signOut } = useAuthActions()
-  const viewer = useQuery(api.admin.viewer, isAuthenticated ? {} : "skip")
-  const [mode, setMode] = useState<AuthMode>("signIn")
-  const [error, setError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  useEffect(() => {
-    if (isAuthenticated && viewer === null) {
-      setError("This account doesn't have admin access.")
-      void signOut()
-    }
-  }, [isAuthenticated, viewer, signOut])
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setError(null)
-    setIsSubmitting(true)
-
-    try {
-      const formData = new FormData(event.currentTarget)
-      formData.set("flow", mode)
-      await signIn("password", formData)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not authenticate.")
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
+  const { isLoading, isAuthenticated } = useConvexAuth()
+  const viewer = useQuery(api.users.viewer, isAuthenticated ? {} : "skip")
 
   return (
     <main className="min-h-screen bg-canvas text-dark">
-      {!isAuthenticated && <Navbar />}
-      {isLoading ? (
-        <CenteredShell>
-          <p className="text-18 text-dark/65">Checking session...</p>
-        </CenteredShell>
-      ) : isAuthenticated ? (
-        !viewer ? (
-          <CenteredShell>
-            <p className="text-18 text-dark/65">Verifying admin permissions...</p>
-          </CenteredShell>
-        ) : (
-          <Dashboard canManageAccess={viewer.role !== "admin"} onSignOut={() => void signOut()} />
-        )
+      {isAuthenticated && viewer?.isAdmin ? (
+        <Dashboard username={viewer.username} />
       ) : (
-        <CenteredShell>
-          <div className="mb-10">
-            <p className="mb-3 text-xs tracking-[0.28em] text-dark/55 uppercase">
-              Stryk Studios admin
-            </p>
-            <h1 className="text-64">Admin access</h1>
-          </div>
-          <AuthForm
-            mode={mode}
-            error={error}
-            isSubmitting={isSubmitting}
-            onModeChange={(next) => {
-              setMode(next)
-              setError(null)
-            }}
-            onSubmit={handleSubmit}
-          />
-        </CenteredShell>
+        <>
+          <Navbar />
+          <section className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-28">
+            {!isLoading && !isAuthenticated ? (
+              <AuthForm />
+            ) : viewer ? (
+              <AwaitingAccess username={viewer.username} />
+            ) : (
+              <p className="text-18 text-dark/65">Loading...</p>
+            )}
+          </section>
+        </>
       )}
     </main>
   )
 }
 
-function Dashboard({
-  canManageAccess,
-  onSignOut,
-}: {
-  canManageAccess: boolean
-  onSignOut: () => void
-}) {
+function Dashboard({ username }: { username: string }) {
+  const { signOut } = useAuthActions()
   const [section, setSection] = useState<AdminSection>("dashboard")
   const [pageDirty, setPageDirty] = useState(false)
   const [showLeaveDialog, setShowLeaveDialog] = useState(false)
@@ -267,17 +218,13 @@ function Dashboard({
     [collections],
   )
   const navEntries = useMemo<NavEntry[]>(
-    () => [
-      ...NAV.map((entry) =>
+    () =>
+      NAV.map((entry) =>
         entry.kind === "group" && entry.label === COLLECTIONS_NAV_LABEL
           ? { ...entry, items: collectionItems }
           : entry,
       ),
-      ...(canManageAccess
-        ? [{ kind: "item" as const, item: { key: "access" as const, label: "Access" } }]
-        : []),
-    ],
-    [canManageAccess, collectionItems],
+    [collectionItems],
   )
   const selectedCollection =
     isCollectionSection(section) && collections?.page
@@ -320,10 +267,6 @@ function Dashboard({
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
   }, [pageDirty])
-
-  const signOut = () => {
-    requestNavigation(onSignOut)
-  }
 
   const leaveWithoutSaving = () => {
     setShowLeaveDialog(false)
@@ -432,7 +375,11 @@ function Dashboard({
               <ArrowLeft aria-hidden="true" size={16} weight="bold" />
               Back to site
             </Link>
-            <button type="button" onClick={signOut} className="admin-secondary w-full gap-2">
+            <button
+              type="button"
+              onClick={() => requestNavigation(() => void signOut())}
+              className="admin-secondary w-full gap-2"
+            >
               <SignOut aria-hidden="true" size={16} weight="bold" />
               Sign out
             </button>
@@ -476,7 +423,7 @@ function Dashboard({
               />
             )}
             {section === "inquiries" && <InquiriesPanel />}
-            {section === "access" && <AccessPanel />}
+            {section === "account" && <AccountPanel username={username} />}
           </ErrorBoundary>
         </div>
       </section>
@@ -605,19 +552,21 @@ function CollectionAdminPanel({
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (settings === undefined) return
-
-    setImages(
-      COLLECTION_IMAGE_SLOTS.map((_, index) => {
-        const image = settings?.pageSettings?.heroImages[index]
-        return { storageId: image?.storageId ?? null, url: image?.url ?? null }
-      }),
-    )
-    setSpecs(settings?.pageSettings?.specs ?? blankCollectionSpecs())
-    setMessage(null)
-    setError(null)
-  }, [settings])
+  const [prevSettings, setPrevSettings] = useState<typeof settings>(undefined)
+  if (settings !== prevSettings) {
+    setPrevSettings(settings)
+    if (settings !== undefined) {
+      setImages(
+        COLLECTION_IMAGE_SLOTS.map((_, index) => {
+          const image = settings?.pageSettings?.heroImages[index]
+          return { storageId: image?.storageId ?? null, url: image?.url ?? null }
+        }),
+      )
+      setSpecs(settings?.pageSettings?.specs ?? blankCollectionSpecs())
+      setMessage(null)
+      setError(null)
+    }
+  }
 
   const openUploader = (slot: number) => {
     setActiveSlot(slot)
@@ -1219,7 +1168,7 @@ function ProductsAnalytics({ since, until }: { since: number; until: number }) {
 // Landing overview: quick traffic numbers, unhandled inquiries, fresh email
 // captures, and shortcut buttons into the deeper panels.
 function DashboardPanel({ onNavigate }: { onNavigate: (section: AdminSection) => void }) {
-  const now = useMemo(() => Date.now(), [])
+  const [now] = useState(() => Date.now())
   const built = useMemo(() => buildRange("1w", now), [now])
   const data = useQuery(api.analytics.getDashboardSummary, {
     since: built.since,
@@ -2441,64 +2390,6 @@ function EmailCaptures() {
   )
 }
 
-function AuthForm({
-  mode,
-  error,
-  isSubmitting,
-  onModeChange,
-  onSubmit,
-}: {
-  mode: AuthMode
-  error: string | null
-  isSubmitting: boolean
-  onModeChange: (mode: AuthMode) => void
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
-}) {
-  return (
-    <form onSubmit={onSubmit} className="rounded-lg border border-dark/15 bg-light/45 p-6">
-      <div className="mb-6 grid grid-cols-2 overflow-hidden rounded-lg border border-dark/15">
-        {(["signIn", "signUp"] as const).map((nextMode) => (
-          <button
-            key={nextMode}
-            type="button"
-            onClick={() => onModeChange(nextMode)}
-            className={`px-4 py-3 text-sm font-medium transition-colors ${
-              mode === nextMode ? "bg-dark text-white" : "text-dark/70 hover:bg-dark/5"
-            }`}
-          >
-            {nextMode === "signIn" ? "Sign in" : "Create account"}
-          </button>
-        ))}
-      </div>
-      <TextInput label="Email" name="email" type="email" autoComplete="email" required />
-      <TextInput
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete={mode === "signIn" ? "current-password" : "new-password"}
-        minLength={8}
-        required
-      />
-      {error && <p className="mb-5 text-sm text-red-700">{error}</p>}
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="w-full rounded-lg bg-dark px-5 py-3 text-sm font-medium text-white transition-opacity disabled:opacity-50"
-      >
-        {isSubmitting ? "Please wait..." : mode === "signIn" ? "Sign in" : "Create admin account"}
-      </button>
-    </form>
-  )
-}
-
-function CenteredShell({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-6 py-28">
-      {children}
-    </section>
-  )
-}
-
 function AdminHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <header className="mb-8">
@@ -2516,20 +2407,14 @@ function TextInput({
   label,
   value,
   onChange,
-  name,
   type = "text",
   required,
-  autoComplete,
-  minLength,
 }: {
   label: string
   value?: string
   onChange?: (value: string) => void
-  name?: string
   type?: string
   required?: boolean
-  autoComplete?: string
-  minLength?: number
 }) {
   const id = `admin-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`
   return (
@@ -2537,14 +2422,11 @@ function TextInput({
       <span className="mb-2 block text-xs tracking-[0.2em] text-dark/55 uppercase">{label}</span>
       <input
         id={id}
-        name={name}
         aria-label={label}
         type={type}
         value={value}
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
         required={required}
-        autoComplete={autoComplete}
-        minLength={minLength}
         className="w-full rounded-lg border border-dark/15 bg-canvas px-4 py-3 text-sm transition-colors outline-none focus:border-dark/45"
       />
     </label>

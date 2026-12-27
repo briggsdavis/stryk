@@ -297,7 +297,7 @@ export function ShopifyCartProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const rememberCart = useCallback(
-    async (nextCart: StorefrontCart | null) => {
+    async function remember(nextCart: StorefrontCart | null): Promise<StorefrontCart | null> {
       if (!nextCart || hasStaleEmptyTotals(nextCart)) {
         clearRememberedCart()
         return null
@@ -324,7 +324,7 @@ export function ShopifyCartProvider({ children }: { children: ReactNode }) {
           data.cartLinesRemove.warnings,
         )
         if (message) throw new Error(message)
-        return await rememberCart(data.cartLinesRemove.cart)
+        return await remember(data.cartLinesRemove.cart)
       }
 
       if (nextCart.lines.nodes.length === 0) {
@@ -340,30 +340,38 @@ export function ShopifyCartProvider({ children }: { children: ReactNode }) {
     [clearRememberedCart, request],
   )
 
+  const loadCart = useCallback(
+    async (cartId: string) => {
+      try {
+        const data = await request<{ cart: StorefrontCart | null }>(CART_QUERY, { cartId })
+        if (data.cart) {
+          await rememberCart(data.cart)
+        } else {
+          clearRememberedCart()
+        }
+        setError(null)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not load cart.")
+      }
+    },
+    [clearRememberedCart, rememberCart, request],
+  )
+
   const refresh = useCallback(async () => {
     const cartId = cartIdRef.current ?? window.localStorage.getItem(CART_ID_STORAGE_KEY)
     if (!cartId || !configured) return
 
     setLoading(true)
     setError(null)
-    try {
-      const data = await request<{ cart: StorefrontCart | null }>(CART_QUERY, { cartId })
-      if (data.cart) {
-        await rememberCart(data.cart)
-      } else {
-        clearRememberedCart()
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load cart.")
-    } finally {
-      setLoading(false)
-    }
-  }, [clearRememberedCart, configured, rememberCart, request])
+    await loadCart(cartId)
+    setLoading(false)
+  }, [configured, loadCart])
 
   useEffect(() => {
     if (!configured) return
-    void refresh()
-  }, [configured, refresh])
+    const cartId = cartIdRef.current ?? window.localStorage.getItem(CART_ID_STORAGE_KEY)
+    if (cartId) void loadCart(cartId)
+  }, [configured, loadCart])
 
   const createCart = useCallback(
     async (shopifyVariantId: string, quantity: number) => {

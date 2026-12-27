@@ -5,7 +5,9 @@
     "perf": "warn"
   },
   "rules": {
-    "react/react-in-jsx-scope": "off"
+    "no-underscore-dangle": "off",
+    "react/react-in-jsx-scope": "off",
+    "react-perf/jsx-no-new-function-as-prop": "off"
   },
   "plugins": [
     "eslint",

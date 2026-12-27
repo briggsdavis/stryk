@@ -1,25 +1,16 @@
-import type { QueryCtx } from "./_generated/server"
-import { query } from "./_generated/server"
-import { getAccess } from "./access"
+import { getAuthUserId } from "@convex-dev/auth/server"
+import { internal } from "./_generated/api"
+import type { ActionCtx, QueryCtx } from "./_generated/server"
 
-async function adminInfo(ctx: QueryCtx) {
-  const access = await getAccess(ctx)
-  if (!access) return null
-  return {
-    email: access.email,
-    name: access.user.name ?? null,
-    role: access.role,
-    userId: access.user._id,
-  }
+export async function isViewerAdmin(ctx: QueryCtx): Promise<boolean> {
+  const userId = await getAuthUserId(ctx)
+  if (userId === null) return false
+  const user = await ctx.db.get("users", userId)
+  return user?.isAdmin === true
 }
 
-export async function requireAdmin(ctx: QueryCtx) {
-  const info = await adminInfo(ctx)
-  if (!info) throw new Error("Unauthorized")
-  return info
+export async function requireAdmin(ctx: QueryCtx | ActionCtx): Promise<void> {
+  const isAdmin: boolean =
+    "db" in ctx ? await isViewerAdmin(ctx) : await ctx.runQuery(internal.users.isAdmin, {})
+  if (!isAdmin) throw new Error("Unauthorized")
 }
-
-export const viewer = query({
-  args: {},
-  handler: (ctx) => adminInfo(ctx),
-})

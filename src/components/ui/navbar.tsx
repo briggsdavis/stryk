@@ -1,5 +1,5 @@
 import { clsx } from "clsx"
-import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from "react"
+import { type CSSProperties, type MouseEvent, useState } from "react"
 import { Link, useLocation } from "react-router"
 import type { ActiveFilters, FilterGroup, FilterKey } from "../../lib/filters"
 import { useTransitionBack, useTransitionNavigate } from "../../lib/transition"
@@ -158,16 +158,13 @@ export function Navbar({
   const [panel, setPanel] = useState<Panel>("none")
   const [cartOpen, setCartOpen] = useState(false)
   const menuOpen = panel === "menu"
-  const ctaFirstRunRef = useRef(true)
+  const [prevShowCta, setPrevShowCta] = useState(showCta)
 
   // ── Collapse panels when a product is focused ──────────────────────────────
-  useEffect(() => {
-    if (ctaFirstRunRef.current) {
-      ctaFirstRunRef.current = false
-      return
-    }
+  if (showCta !== prevShowCta) {
+    setPrevShowCta(showCta)
     if (showCta) setPanel("none")
-  }, [showCta])
+  }
 
   const handleLinkClick = (event: MouseEvent<HTMLAnchorElement>, to: string) => {
     setPanel("none")

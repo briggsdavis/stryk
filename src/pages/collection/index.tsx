@@ -215,13 +215,21 @@ export function CollectionPage() {
   const products = useMemo(() => collection?.products ?? [], [collection])
   const featuredProducts = useMemo(() => products.slice(0, FEATURED_COUNT), [products])
   const moreProducts = useMemo(() => products.slice(FEATURED_COUNT), [products])
-  const [showMore, setShowMore] = useState(false)
+  const [moreExpanded, setMoreExpanded] = useState(false)
+  const linkedArtworkSlug = new URLSearchParams(location.search).get("artwork")
+  const showMore = moreExpanded || moreProducts.some((p) => p.slug === linkedArtworkSlug)
   const moreGridRef = useRef<HTMLDivElement>(null)
   const closingImages = useMemo(
     () => selectClosingImages(products, CLOSING_ARTWORK_COUNT),
     [products],
   )
   const [closingArtworkStyles, setClosingArtworkStyles] = useState<ClosingArtworkStyle[]>([])
+  const [prevSlug, setPrevSlug] = useState(slug)
+  if (slug !== prevSlug) {
+    setPrevSlug(slug)
+    setMoreExpanded(false)
+    setClosingArtworkStyles([])
+  }
   const skipIntroAnimation =
     (location.state as { skipCollectionIntro?: boolean } | null)?.skipCollectionIntro === true
   // Arriving from a focused artwork's "Explore collection": the page resolves
@@ -232,10 +240,7 @@ export function CollectionPage() {
   const [blurReveal, setBlurReveal] = useState(skipIntroAnimation)
 
   useLayoutEffect(() => {
-    if (!collection?.isConfigured || closingImages.length === 0) {
-      setClosingArtworkStyles([])
-      return
-    }
+    if (!collection?.isConfigured || closingImages.length === 0) return
 
     const section = closingRef.current
     const text = closingTextRef.current
@@ -416,11 +421,6 @@ export function CollectionPage() {
     }
   }, [closingImages.length, collection, skipIntroAnimation])
 
-  // Collapse the "View more" grid when navigating to a different collection.
-  useEffect(() => {
-    setShowMore(false)
-  }, [slug])
-
   // Blur the extra products in one by one as the grid expands, then let the
   // pinned closing screen recompute its trigger against the taller page.
   useEffect(() => {
@@ -452,17 +452,12 @@ export function CollectionPage() {
     if (!product) return
 
     const isMoreProduct = moreProducts.some((p) => p.id === product.id)
-    if (isMoreProduct && !showMore) {
-      setShowMore(true)
-      return
-    }
-
     const img = productImageRefs.current.get(product.id)
     if (!img) return
 
     reopenedArtworkRef.current = slug
     openProduct(product, img, isMoreProduct ? undefined : pinRef.current)
-  }, [collection, focusedProduct, moreProducts, openProduct, products, showMore])
+  }, [collection, focusedProduct, moreProducts, openProduct, products])
 
   // Once the collection data is ready, release the overlay's backdrop blur so
   // the page resolves from soft to sharp. The overlay renders already-blurred in
@@ -625,7 +620,7 @@ export function CollectionPage() {
               <div className="flex justify-center">
                 <button
                   type="button"
-                  onClick={() => setShowMore(true)}
+                  onClick={() => setMoreExpanded(true)}
                   aria-expanded={false}
                   className="group inline-flex items-center gap-2 rounded-lg border border-dark/20 px-5 py-3 text-sm font-medium text-dark transition-colors hover:border-dark/40"
                 >

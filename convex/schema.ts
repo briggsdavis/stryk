@@ -1,16 +1,8 @@
-import { authTables } from "@convex-dev/auth/server"
 import { defineSchema, defineTable } from "convex/server"
 import { v } from "convex/values"
 
 export default defineSchema({
-  ...authTables,
-  adminAccess: defineTable({
-    email: v.string(),
-    role: v.union(v.literal("super"), v.literal("admin")),
-    addedBy: v.string(),
-  })
-    .index("by_email", ["email"])
-    .index("by_addedBy", ["addedBy"]),
+  users: defineTable({ isAdmin: v.boolean() }),
   announcementBars: defineTable({
     title: v.string(),
     text: v.string(),

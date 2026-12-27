@@ -57,6 +57,27 @@ type AddedArtwork = {
 type UpsellSlot = AddedArtwork | null
 type SelectedOption = { name: string; value: string }
 
+function assignUpsellSlots(currentSlots: UpsellSlot[], items: AddedArtwork[]): UpsellSlot[] {
+  const remainingItems = [...items]
+  const nextSlots = currentSlots.map((slot) => {
+    if (!slot) return null
+
+    const nextItemIndex = remainingItems.findIndex((item) => item.id === slot.id)
+    if (nextItemIndex === -1) return null
+
+    const [nextItem] = remainingItems.splice(nextItemIndex, 1)
+    return nextItem
+  })
+
+  for (const item of remainingItems) {
+    const openSlotIndex = nextSlots.findIndex((slot) => slot === null)
+    if (openSlotIndex === -1) break
+    nextSlots[openSlotIndex] = item
+  }
+
+  return nextSlots
+}
+
 function optionValue(options: SelectedOption[], name: string) {
   return options.find((option) => option.name.toLowerCase() === name)?.value
 }
@@ -144,7 +165,7 @@ export function FocusWrapper({
   // position over a white backdrop.
   const [expanded, setExpanded] = useState(false)
   const expandedActiveRef = useRef(false)
-  const expandFromRectRef = useRef<DOMRect | null>(null)
+  const [expandFrom, setExpandFrom] = useState<DOMRect | null>(null)
   const expandImgRef = useRef<HTMLImageElement>(null)
   const expandOverlayRef = useRef<HTMLDivElement>(null)
   const closeExpandRef = useRef<HTMLButtonElement>(null)
@@ -270,40 +291,11 @@ export function FocusWrapper({
   // rather than silently capping the numerator at the slot count.
   const upsellProgressCount = upsellArtworkItems.length
 
-  useEffect(() => {
-    setUpsellSlots((currentSlots) => {
-      const remainingItems = [...upsellArtworkItems]
-      const nextSlots = currentSlots.map((slot) => {
-        if (!slot) return null
-
-        const nextItemIndex = remainingItems.findIndex((item) => item.id === slot.id)
-        if (nextItemIndex === -1) return null
-
-        const [nextItem] = remainingItems.splice(nextItemIndex, 1)
-        return nextItem
-      })
-
-      for (const item of remainingItems) {
-        const openSlotIndex = nextSlots.findIndex((slot) => slot === null)
-        if (openSlotIndex === -1) break
-        nextSlots[openSlotIndex] = item
-      }
-
-      const unchanged = currentSlots.every((slot, i) => {
-        const nextSlot = nextSlots[i]
-        return (
-          slot?.id === nextSlot?.id &&
-          slot?.lineId === nextSlot?.lineId &&
-          slot?.lineQuantity === nextSlot?.lineQuantity &&
-          slot?.image === nextSlot?.image &&
-          slot?.alt === nextSlot?.alt &&
-          slot?.dealKey === nextSlot?.dealKey
-        )
-      })
-
-      return unchanged ? currentSlots : nextSlots
-    })
-  }, [upsellArtworkItems])
+  const [prevUpsellItems, setPrevUpsellItems] = useState<AddedArtwork[] | null>(null)
+  if (upsellArtworkItems !== prevUpsellItems) {
+    setPrevUpsellItems(upsellArtworkItems)
+    setUpsellSlots(assignUpsellSlots(upsellSlots, upsellArtworkItems))
+  }
 
   const price = selectedVariant?.price ?? null
   const canAddToCart = cartConfigured && !!selectedVariant && !cartAdding
@@ -362,60 +354,68 @@ export function FocusWrapper({
     setUpsellOpen(true)
   }
 
-  useEffect(() => {
+  const selectedVariantId = selectedVariant?.shopifyVariantId
+  const [prevVariantId, setPrevVariantId] = useState(selectedVariantId)
+  if (selectedVariantId !== prevVariantId) {
+    setPrevVariantId(selectedVariantId)
     setAdded(false)
-  }, [selectedVariant?.shopifyVariantId])
+  }
 
   // ── Reset + activate gallery on product open/close ────────────────────────
-  // Layout effect (not passive) so the gallery is blanked and re-pointed before
-  // the browser paints: a thumbnail open flushSync-renders the new product with
-  // the old gallery still visible, and this runs in the same commit to hide it,
-  // so image 1 never flashes before the clicked image morphs in.
-  useLayoutEffect(() => {
+  // State resets during render so the gallery is blanked and re-pointed in the
+  // same commit as the new product: image 1 never flashes before the clicked
+  // image morphs in. The layout effect below syncs the refs and DOM to match.
+  const productId = product?.id
+  const [prevView, setPrevView] = useState<{
+    isOpen: boolean
+    productId: string | undefined
+    initialIdx: number
+  }>({ isOpen: false, productId: undefined, initialIdx: 0 })
+  if (
+    prevView.isOpen !== isOpen ||
+    prevView.productId !== productId ||
+    prevView.initialIdx !== initialIdx
+  ) {
+    setPrevView({ isOpen, productId, initialIdx })
     // Keep the upsell panel closed on a fresh product open; cart contents come
     // from Shopify and are not reset here.
-    const isSwitch = prevOpenRef.current
-    if (!isSwitch) {
+    if (!prevView.isOpen || !isOpen) {
       setUpsellOpen(false)
       setUpsellDealKey(null)
     }
     setAdded(false)
+    // Blank the gallery overlay while the clicked image morphs in (the timer below
+    // fades it back once the piece has landed). On a switch it would otherwise stay
+    // lit on the previous artwork's image.
+    setGalleryActive(false)
+    setGalleryIndicatorVisible(false)
+    // Open on the image the thumbnail flew in with (its gallery index), so the
+    // morphed piece is the one that stays put. Canvas/grid opens use the cover (0).
+    setCurrentIdx(isOpen ? initialIdx : 0)
+    setSelectedSize(null)
+    setWithFrame(null)
+    if (!isOpen) setExpanded(false)
+  }
+
+  useLayoutEffect(() => {
     if (!isOpen) {
       prevOpenRef.current = false
-      setUpsellOpen(false)
-      setUpsellDealKey(null)
       galleryActiveRef.current = false
-      setGalleryActive(false)
-      setGalleryIndicatorVisible(false)
-      setCurrentIdx(0)
       currentIdxRef.current = 0
       animatingRef.current = false
       accDeltaRef.current = 0
       lockedRef.current = false
       lastWheelTimeRef.current = 0
-      setSelectedSize(null)
-      setWithFrame(null)
       expandedActiveRef.current = false
-      setExpanded(false)
       return
     }
 
-    // Blank the gallery overlay while the clicked image morphs in (the timer below
-    // fades it back once the piece has landed). On a switch it would otherwise stay
-    // lit on the previous artwork's image.
     galleryActiveRef.current = false
-    setGalleryActive(false)
-    // Open on the image the thumbnail flew in with (its gallery index), so the
-    // morphed piece is the one that stays put. Canvas/grid opens use the cover (0).
     currentIdxRef.current = initialIdx
-    setGalleryIndicatorVisible(false)
-    setCurrentIdx(initialIdx)
     animatingRef.current = false
     accDeltaRef.current = 0
     lockedRef.current = false
     lastWheelTimeRef.current = 0
-    setSelectedSize(null)
-    setWithFrame(null)
 
     imgRefs.current.forEach((el, i) => {
       if (el) gsap.set(el, { x: 0, display: i === initialIdx ? "block" : "none" })
@@ -427,7 +427,7 @@ export function FocusWrapper({
       setGalleryIndicatorVisible(true)
     }, 1250)
     return () => clearTimeout(timer)
-  }, [isOpen, product?.id, initialIdx])
+  }, [isOpen, productId, initialIdx])
 
   // ── Slide to next / previous image from the section divider ─────────────
   const navigate = useCallback((dir: 1 | -1) => {
@@ -823,7 +823,7 @@ export function FocusWrapper({
     if (!galleryActiveRef.current || expandedActiveRef.current) return
     const el = imgRefs.current[currentIdxRef.current]
     if (!el) return
-    expandFromRectRef.current = el.getBoundingClientRect()
+    setExpandFrom(el.getBoundingClientRect())
     expandedActiveRef.current = true
     setExpanded(true)
   }
@@ -833,7 +833,7 @@ export function FocusWrapper({
     const overlay = expandOverlayRef.current
     // Morph back to wherever the source image now sits in the panel.
     const liveEl = imgRefs.current[currentIdxRef.current]
-    const from = liveEl?.getBoundingClientRect() ?? expandFromRectRef.current
+    const from = liveEl?.getBoundingClientRect() ?? expandFrom
 
     if (!img || !overlay || !from) {
       expandedActiveRef.current = false
@@ -861,12 +861,12 @@ export function FocusWrapper({
         setExpanded(false)
       },
     })
-  }, [])
+  }, [expandFrom])
 
   // Morph the image out to a larger, centred position when the lightbox opens.
   useEffect(() => {
     if (!expanded) return
-    const from = expandFromRectRef.current
+    const from = expandFrom
     const img = expandImgRef.current
     const overlay = expandOverlayRef.current
     if (!from || !img || !overlay) return
@@ -903,7 +903,7 @@ export function FocusWrapper({
       delay: 0.5,
       ease: "back.out(1.7)",
     })
-  }, [expanded])
+  }, [expanded, expandFrom])
 
   // Escape closes the lightbox.
   useEffect(() => {
@@ -997,7 +997,6 @@ export function FocusWrapper({
   }, [isOpen, product?.id, fitImageFrame])
 
   const expandedSrc = galleryImages[currentIdx] ?? product?.image ?? ""
-  const expandFrom = expandFromRectRef.current
   const galleryIndicator = (
     <div
       ref={galleryIndicatorRef}

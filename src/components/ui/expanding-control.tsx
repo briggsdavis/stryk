@@ -46,10 +46,7 @@ export function ExpandingControl({
   const firstRunRef = useRef(true)
   const [renderMobileStack, setRenderMobileStack] = useState(open)
 
-  useLayoutEffect(() => {
-    if (isMobile || open) return
-    setRenderMobileStack(false)
-  }, [isMobile, open])
+  if (renderMobileStack !== open && (open || !isMobile)) setRenderMobileStack(open)
 
   // ── Desktop: horizontal glide ─────────────────────────────────────────────
   useLayoutEffect(() => {
@@ -141,7 +138,6 @@ export function ExpandingControl({
     if (!isMobile) return
     const trigger = triggerRef.current
     const column = columnRef.current
-    if (open) setRenderMobileStack(true)
 
     // Morph the trigger into a 42px circle when open, back to its labelled width
     // when closed (measured with width:auto, the way the desktop path does it).

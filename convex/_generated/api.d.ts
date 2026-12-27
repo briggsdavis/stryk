@@ -10,14 +10,13 @@
 
 import type * as admin from "../admin.js";
 import type * as analytics from "../analytics.js";
-import type * as access from "../access.js";
 import type * as auth from "../auth.js";
 import type * as catalog from "../catalog.js";
-import type * as http from "../http.js";
 import type * as inquiries from "../inquiries.js";
 import type * as marketing from "../marketing.js";
 import type * as pages from "../pages.js";
 import type * as shopify from "../shopify.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -28,14 +27,13 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   analytics: typeof analytics;
-  access: typeof access;
   auth: typeof auth;
   catalog: typeof catalog;
-  http: typeof http;
   inquiries: typeof inquiries;
   marketing: typeof marketing;
   pages: typeof pages;
   shopify: typeof shopify;
+  users: typeof users;
 }>;
 
 /**
@@ -64,4 +62,8 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authPassword: import("@convex-dev/auth/components/password/_generated/component.js").ComponentApi<"authPassword">;
+  authUsername: import("@convex-dev/auth/components/username/_generated/component.js").ComponentApi<"authUsername">;
+};
